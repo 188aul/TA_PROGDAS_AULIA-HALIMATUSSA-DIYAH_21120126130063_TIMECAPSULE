@@ -1,9 +1,17 @@
 import json
 import os
+import shutil
+import uuid
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 from datetime import datetime
 from collections import deque
+
+try:
+    from PIL import Image, ImageTk
+    PIL_TERSEDIA = True
+except ImportError:
+    PIL_TERSEDIA = False
 
 
 # =========================================================
@@ -12,6 +20,7 @@ from collections import deque
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FILE_DATA = os.path.join(BASE_DIR, "timecapsule_data.json")
+FOLDER_MEDIA = os.path.join(BASE_DIR, "media_timecapsule")
 
 WARNA_LATAR = "#F3F1FA"
 WARNA_UTAMA = "#302B50"
@@ -64,6 +73,8 @@ class Kapsul:
         desain,
         status="Terkunci",
         sudah_dinotifikasi=False,
+        foto=None,
+        stiker=None,
     ):
         self.kode = kode
         self.pembuat = pembuat
@@ -75,6 +86,8 @@ class Kapsul:
         self.desain = desain
         self.status = status
         self.sudah_dinotifikasi = sudah_dinotifikasi
+        self.foto = foto if isinstance(foto, list) else []
+        self.stiker = stiker if isinstance(stiker, list) else []
 
 
 # =========================================================
@@ -94,6 +107,9 @@ class TimeCapsule:
         self.undo_stack = []
         self.log_aktivitas = []
         self.nomor_kapsul = 1
+        self.daftar_foto_form = []
+        self.daftar_stiker_form = []
+        os.makedirs(FOLDER_MEDIA, exist_ok=True)
 
         self.scroll_canvases = {}
         self._scroll_remainder = 0.0
@@ -125,6 +141,8 @@ class TimeCapsule:
                     "desain": k.desain,
                     "status": k.status,
                     "sudah_dinotifikasi": k.sudah_dinotifikasi,
+                    "foto": k.foto,
+                    "stiker": k.stiker,
                 }
                 for k in self.daftar_kapsul
             ],
@@ -182,6 +200,8 @@ class TimeCapsule:
                     desain=desain,
                     status=status,
                     sudah_dinotifikasi=bool(item.get("sudah_dinotifikasi", False)),
+                    foto=item.get("foto", []),
+                    stiker=item.get("stiker", []),
                 )
                 self.daftar_kapsul.append(kapsul)
 
@@ -498,6 +518,38 @@ class TimeCapsule:
         self.pilihan_desain.grid(row=6, column=1, sticky="w", pady=7)
         self.pilihan_desain.current(0)
 
+        # Lampiran foto dan stiker
+        tk.Label(form, text="Foto Kenangan:", bg="white").grid(
+            row=7, column=0, sticky="w", pady=7
+        )
+        media_foto_frame = tk.Frame(form, bg="white")
+        media_foto_frame.grid(row=7, column=1, sticky="w", pady=7)
+        self.tombol(
+            media_foto_frame, "PILIH FOTO", self.pilih_foto, lebar=13
+        ).pack(side="left", padx=(0, 6))
+        self.label_foto = tk.Label(
+            media_foto_frame, text="Belum ada foto", bg="white", fg="#777777"
+        )
+        self.label_foto.pack(side="left")
+
+        tk.Label(form, text="Stiker:", bg="white").grid(
+            row=8, column=0, sticky="w", pady=7
+        )
+        media_stiker_frame = tk.Frame(form, bg="white")
+        media_stiker_frame.grid(row=8, column=1, sticky="w", pady=7)
+        self.tombol(
+            media_stiker_frame, "PILIH STIKER", self.pilih_stiker, lebar=13
+        ).pack(side="left", padx=(0, 6))
+        self.label_stiker = tk.Label(
+            media_stiker_frame, text="Belum ada stiker", bg="white", fg="#777777"
+        )
+        self.label_stiker.pack(side="left")
+
+        self.tombol(
+            self.konten_buat, "KOSONGKAN LAMPIRAN",
+            self.kosongkan_media_form, warna="#777777", lebar=22
+        ).pack(pady=(0, 8))
+
         tombol_frame = tk.Frame(self.konten_buat, bg=WARNA_LATAR)
         tombol_frame.pack(pady=15)
 
@@ -508,6 +560,146 @@ class TimeCapsule:
         self.tombol(
             tombol_frame, "SIMPAN SURAT", self.tambah_surat, warna=WARNA_HIJAU
         ).grid(row=0, column=1, padx=8)
+
+    def salin_ke_folder_media(self, path):
+        """Salin file ke folder aplikasi agar lampiran tetap tersedia."""
+        ekstensi = os.path.splitext(path)[1].lower()
+        nama_baru = f"{uuid.uuid4().hex}{ekstensi}"
+        tujuan = os.path.join(FOLDER_MEDIA, nama_baru)
+        shutil.copy2(path, tujuan)
+        return os.path.relpath(tujuan, BASE_DIR)
+
+    def pilih_foto(self):
+        paths = filedialog.askopenfilenames(
+            title="Pilih foto kenangan",
+            filetypes=[
+                ("File gambar", "*.png *.jpg *.jpeg *.gif *.bmp"),
+                ("Semua file", "*.*"),
+            ],
+            parent=self.root,
+        )
+        if not paths:
+            return
+        try:
+            for path in paths:
+                self.daftar_foto_form.append(self.salin_ke_folder_media(path))
+            self.label_foto.config(
+                text=f"{len(self.daftar_foto_form)} foto dipilih"
+            )
+        except OSError as error:
+            messagebox.showerror(
+                "Lampiran Gagal", f"Foto tidak dapat disalin:\n{error}",
+                parent=self.root
+            )
+
+    def pilih_stiker(self):
+        pilihan = tk.Toplevel(self.root)
+        pilihan.title("Pilih Stiker")
+        pilihan.geometry("340x230")
+        pilihan.transient(self.root)
+        pilihan.grab_set()
+        tk.Label(
+            pilihan, text="Pilih stiker untuk surat",
+            font=("Arial", 12, "bold")
+        ).pack(pady=12)
+
+        daftar_emoji = ["🌸", "⭐", "💖", "🌈", "🦋", "🌻",
+                        "🎀", "☀️", "🌙", "🍀", "🐻", "✨"]
+        area = tk.Frame(pilihan)
+        area.pack(padx=10, pady=8)
+        for indeks, emoji in enumerate(daftar_emoji):
+            tk.Button(
+                area, text=emoji, font=("Arial", 19), width=3,
+                command=lambda e=emoji: self.tambah_stiker_emoji(e, pilihan)
+            ).grid(row=indeks // 4, column=indeks % 4, padx=5, pady=5)
+
+        self.tombol(
+            pilihan, "TAMBAH STIKER GAMBAR",
+            lambda: self.pilih_stiker_gambar(pilihan), lebar=24
+        ).pack(pady=6)
+
+    def tambah_stiker_emoji(self, emoji, jendela):
+        self.daftar_stiker_form.append({"jenis": "emoji", "nilai": emoji})
+        self.perbarui_label_stiker()
+        jendela.destroy()
+
+    def pilih_stiker_gambar(self, jendela=None):
+        path = filedialog.askopenfilename(
+            title="Pilih gambar stiker",
+            filetypes=[
+                ("File gambar", "*.png *.jpg *.jpeg *.gif *.bmp"),
+                ("Semua file", "*.*"),
+            ],
+            parent=self.root,
+        )
+        if path:
+            try:
+                relatif = self.salin_ke_folder_media(path)
+                self.daftar_stiker_form.append(
+                    {"jenis": "gambar", "nilai": relatif}
+                )
+                self.perbarui_label_stiker()
+                if jendela is not None and jendela.winfo_exists():
+                    jendela.destroy()
+            except OSError as error:
+                messagebox.showerror(
+                    "Stiker Gagal", f"Gambar tidak dapat disalin:\n{error}",
+                    parent=self.root
+                )
+
+    def perbarui_label_stiker(self):
+        if hasattr(self, "label_stiker"):
+            self.label_stiker.config(
+                text=f"{len(self.daftar_stiker_form)} stiker dipilih"
+            )
+
+    def kosongkan_media_form(self):
+        self.daftar_foto_form.clear()
+        self.daftar_stiker_form.clear()
+        if hasattr(self, "label_foto"):
+            self.label_foto.config(text="Belum ada foto")
+        if hasattr(self, "label_stiker"):
+            self.label_stiker.config(text="Belum ada stiker")
+
+    def path_media(self, path):
+        if not path:
+            return ""
+        if os.path.isabs(path):
+            return path
+        return os.path.join(BASE_DIR, path)
+
+    def tampilkan_gambar(self, parent, path, ukuran=(220, 160)):
+        path_lengkap = self.path_media(path)
+        if not os.path.exists(path_lengkap):
+            tk.Label(
+                parent, text=f"[File gambar tidak ditemukan: {os.path.basename(path)}]",
+                bg=parent.cget("bg"), fg="#AA3333", wraplength=300
+            ).pack(pady=4)
+            return None
+        try:
+            if PIL_TERSEDIA:
+                gambar = Image.open(path_lengkap)
+                gambar.thumbnail(ukuran)
+                foto_tk = ImageTk.PhotoImage(gambar)
+            else:
+                foto_tk = tk.PhotoImage(file=path_lengkap)
+                faktor = max(
+                    1,
+                    (foto_tk.width() + ukuran[0] - 1) // ukuran[0],
+                    (foto_tk.height() + ukuran[1] - 1) // ukuran[1],
+                )
+                if faktor > 1:
+                    foto_tk = foto_tk.subsample(faktor, faktor)
+            label = tk.Label(parent, image=foto_tk, bg=parent.cget("bg"))
+            label.image = foto_tk
+            label.pack(pady=5)
+            return foto_tk
+        except Exception as error:
+            tk.Label(
+                parent, text=f"Gambar tidak dapat ditampilkan: {error}",
+                bg=parent.cget("bg"), fg="#AA3333", wraplength=300
+            ).pack(pady=4)
+            return None
 
     def buat_input(self, parent, teks, baris):
         tk.Label(parent, text=teks, bg="white").grid(
@@ -571,15 +763,18 @@ class TimeCapsule:
         data = self.ambil_data_form()
         if data is None:
             return
-        self.tampilkan_surat(*data)
+        self.tampilkan_surat(*data, foto=self.daftar_foto_form, stiker=self.daftar_stiker_form)
 
-    def tampilkan_surat(self, pembuat, judul, kategori, pesan, waktu, desain):
+    def tampilkan_surat(self, pembuat, judul, kategori, pesan, waktu, desain, foto=None, stiker=None):
+        """Menampilkan surat beserta seluruh lampiran dalam jendela yang dapat di-scroll."""
         tema = DESAIN_SURAT.get(desain, DESAIN_SURAT["Klasik"])
+        foto = foto or []
+        stiker = stiker or []
 
         jendela = tk.Toplevel(self.root)
         jendela.title("Surat Digital")
-        jendela.geometry("600x590")
-        jendela.minsize(480, 480)
+        jendela.geometry("760x700")
+        jendela.minsize(520, 450)
         jendela.configure(bg="#E9E5F1")
         jendela.transient(self.root)
 
@@ -589,17 +784,52 @@ class TimeCapsule:
             font=("Georgia", 15, "bold"),
             fg="#514878",
             bg="#E9E5F1",
-        ).pack(pady=15)
+        ).pack(pady=(12, 8))
+
+        # Area surat dibuat scrollable agar isi dan semua foto bisa dilihat.
+        wadah = tk.Frame(jendela, bg="#E9E5F1")
+        wadah.pack(fill="both", expand=True, padx=18, pady=5)
+
+        canvas = tk.Canvas(
+            wadah, bg="#E9E5F1", highlightthickness=0
+        )
+        scrollbar = ttk.Scrollbar(
+            wadah, orient="vertical", command=canvas.yview
+        )
+        canvas.configure(yscrollcommand=scrollbar.set)
+
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
 
         kertas = tk.Frame(
-            jendela,
+            canvas,
             bg=tema["background"],
             padx=30,
             pady=25,
             highlightbackground=tema["judul"],
             highlightthickness=2,
         )
-        kertas.pack(padx=35, pady=5, fill="both", expand=True)
+        window_id = canvas.create_window(
+            (0, 0), window=kertas, anchor="nw"
+        )
+
+        def perbarui_scroll(_event=None):
+            canvas.configure(scrollregion=canvas.bbox("all"))
+
+        def sesuaikan_lebar(event):
+            canvas.itemconfigure(window_id, width=event.width)
+
+        kertas.bind("<Configure>", perbarui_scroll)
+        canvas.bind("<Configure>", sesuaikan_lebar)
+
+        # Scroll dengan roda mouse ketika pointer berada di area surat.
+        def scroll_surat(event):
+            if event.delta:
+                canvas.yview_scroll(int(-event.delta / 120), "units")
+            return "break"
+
+        canvas.bind("<MouseWheel>", scroll_surat)
+        kertas.bind("<MouseWheel>", scroll_surat)
 
         tk.Label(
             kertas,
@@ -615,7 +845,7 @@ class TimeCapsule:
             font=(tema["font"], 20, "bold"),
             fg=tema["judul"],
             bg=tema["background"],
-            wraplength=440,
+            wraplength=580,
         ).pack(pady=8)
 
         tk.Label(
@@ -632,10 +862,49 @@ class TimeCapsule:
             bg=tema["background"],
         ).pack(pady=5)
 
+        # Tampilkan semua stiker.
+        if stiker:
+            tk.Label(
+                kertas,
+                text="Stiker",
+                font=(tema["font"], 11, "bold"),
+                fg=tema["judul"],
+                bg=tema["background"],
+            ).pack(pady=(10, 3))
+
+            area_stiker = tk.Frame(kertas, bg=tema["background"])
+            area_stiker.pack(pady=4)
+
+            for item in stiker:
+                if item.get("jenis") == "emoji":
+                    tk.Label(
+                        area_stiker,
+                        text=item.get("nilai", ""),
+                        font=("Arial", 22),
+                        bg=tema["background"],
+                    ).pack(side="left", padx=4)
+                elif item.get("jenis") == "gambar":
+                    bingkai_stiker = tk.Frame(
+                        area_stiker, bg=tema["background"]
+                    )
+                    bingkai_stiker.pack(side="left", padx=4)
+                    self.tampilkan_gambar(
+                        bingkai_stiker,
+                        item.get("nilai", ""),
+                        ukuran=(75, 65),
+                    )
+
+        tk.Label(
+            kertas,
+            text="Isi Surat",
+            font=(tema["font"], 11, "bold"),
+            fg=tema["judul"],
+            bg=tema["background"],
+        ).pack(pady=(12, 3))
+
         isi = tk.Text(
             kertas,
-            width=48,
-            height=11,
+            height=9,
             font=(tema["font"], 11),
             bg=tema["background"],
             fg=tema["foreground"],
@@ -644,16 +913,58 @@ class TimeCapsule:
             padx=8,
             pady=8,
         )
-        isi.pack(pady=10, fill="both", expand=True)
+        isi.pack(pady=5, fill="x")
         isi.insert("1.0", pesan)
         isi.config(state="disabled")
+
+        # Tampilkan seluruh foto dalam susunan dua kolom.
+        if foto:
+            tk.Label(
+                kertas,
+                text=f"Foto Kenangan ({len(foto)} foto)",
+                font=(tema["font"], 12, "bold"),
+                fg=tema["judul"],
+                bg=tema["background"],
+            ).pack(pady=(16, 8))
+
+            area_foto = tk.Frame(kertas, bg=tema["background"])
+            area_foto.pack(fill="x", pady=3)
+
+            for indeks, path in enumerate(foto):
+                if indeks % 2 == 0:
+                    baris_foto = tk.Frame(
+                        area_foto, bg=tema["background"]
+                    )
+                    baris_foto.pack(fill="x", pady=5)
+
+                bingkai_foto = tk.Frame(
+                    baris_foto,
+                    bg=tema["background"],
+                    padx=8,
+                    pady=5,
+                )
+                bingkai_foto.pack(
+                    side="left", expand=True, fill="both"
+                )
+
+                tk.Label(
+                    bingkai_foto,
+                    text=f"Foto {indeks + 1}",
+                    font=("Arial", 9, "bold"),
+                    fg=tema["foreground"],
+                    bg=tema["background"],
+                ).pack(pady=(0, 3))
+
+                self.tampilkan_gambar(
+                    bingkai_foto, path, ukuran=(250, 190)
+                )
 
         tk.Label(
             kertas,
             text="Dibuka pada: " + waktu.strftime("%d-%m-%Y %H:%M"),
             fg=tema["foreground"],
             bg=tema["background"],
-        ).pack()
+        ).pack(pady=(15, 3))
 
         tk.Label(
             kertas,
@@ -663,7 +974,10 @@ class TimeCapsule:
             bg=tema["background"],
         ).pack(pady=10)
 
-        self.tombol(jendela, "TUTUP", jendela.destroy, lebar=15).pack(pady=12)
+        self.tombol(
+            jendela, "TUTUP", jendela.destroy, lebar=15
+        ).pack(pady=10)
+
 
     # -----------------------------------------------------
     # MENAMBAHKAN DAN MENGOSONGKAN SURAT
@@ -686,6 +1000,8 @@ class TimeCapsule:
             tanggal_dibuat=datetime.now(),
             waktu_buka=waktu,
             desain=desain,
+            foto=list(self.daftar_foto_form),
+            stiker=list(self.daftar_stiker_form),
         )
 
         self.daftar_kapsul.append(kapsul)
@@ -700,6 +1016,7 @@ class TimeCapsule:
             return
 
         self.kosongkan_form()
+        self.kosongkan_media_form()
         self.perbarui_data()
 
         messagebox.showinfo(
@@ -862,6 +1179,8 @@ class TimeCapsule:
             kapsul.pesan,
             kapsul.waktu_buka,
             kapsul.desain,
+            foto=kapsul.foto,
+            stiker=kapsul.stiker,
         )
 
     # -----------------------------------------------------
@@ -908,6 +1227,8 @@ class TimeCapsule:
             kapsul.pesan,
             kapsul.waktu_buka,
             kapsul.desain,
+            foto=kapsul.foto,
+            stiker=kapsul.stiker,
         )
 
     def hapus_surat(self):
