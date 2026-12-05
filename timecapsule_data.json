@@ -1,5 +1,5 @@
 {
-    "nomor_kapsul": 4,
+    "nomor_kapsul": 2,
     "surat": [
         {
             "kode": "TC001",
@@ -21,55 +21,9 @@
                     "nilai": "🌙"
                 }
             ]
-        },
-        {
-            "kode": "TC002",
-            "pembuat": "eren",
-            "judul": "untukmu 2000 yang lalu",
-            "kategori": "Kenangan",
-            "pesan": "rumbling woii",
-            "tanggal_dibuat": "2026-11-29T15:03:45.278209",
-            "waktu_buka": "2026-11-29T15:04:00",
-            "desain": "Klasik",
-            "status": "Sudah Dibuka",
-            "sudah_dinotifikasi": true,
-            "foto": [
-                "media_timecapsule\\d3145fea13a048889d0232647366d812.jpg"
-            ],
-            "stiker": [
-                {
-                    "jenis": "emoji",
-                    "nilai": "✨"
-                }
-            ]
-        },
-        {
-            "kode": "TC003",
-            "pembuat": "Luffy",
-            "judul": "strawhat",
-            "kategori": "Persahabatan",
-            "pesan": "i still have my friend",
-            "tanggal_dibuat": "2026-11-30T12:49:29.976832",
-            "waktu_buka": "2026-12-01T00:00:00",
-            "desain": "Malam",
-            "status": "Terkunci",
-            "sudah_dinotifikasi": false,
-            "foto": [
-                "media_timecapsule\\935f1d6d3f4747d891488c712ff52de8.png"
-            ],
-            "stiker": [
-                {
-                    "jenis": "emoji",
-                    "nilai": "🌈"
-                }
-            ]
         }
     ],
     "riwayat": [
-        "[30-11-2026 12:49:29] Membuat surat TC003: strawhat",
-        "[29-11-2026 15:04:03] Membuka surat TC002: untukmu 2000 yang lalu",
-        "[29-11-2026 15:04:00] Surat siap dibuka TC002: untukmu 2000 yang lalu",
-        "[29-11-2026 15:03:45] Membuat surat TC002: untukmu 2000 yang lalu",
         "[29-11-2026 14:41:10] Membuka surat TC001: kalkulus",
         "[29-11-2026 14:41:00] Surat siap dibuka TC001: kalkulus",
         "[29-11-2026 14:40:26] Membuat surat TC001: kalkulus"

@@ -53,6 +53,12 @@ DESAIN_SURAT = {
         "judul": "#668B65",
         "font": "Georgia",
     },
+    "Laut": {
+        "background": "#F4F1DE",
+        "foreground": "#0077B6",
+        "judul": "#03045E",
+        "font": "Arial",
+    },
 }
 
 
